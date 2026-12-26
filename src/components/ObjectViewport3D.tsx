@@ -1001,6 +1001,15 @@ export const ObjectViewport3D: React.FC<ObjectViewport3DProps> = ({
     } else if (activeObjectId === 'pixel') {
       state.shadowPlane.position.y = -0.86;
       state.shadowPlane.scale.set(0.45, 0.45, 0.45);
+    } else if (activeObjectId === 'chip-laptop') {
+      state.shadowPlane.position.y = -0.02;
+      state.shadowPlane.scale.set(1.0, 1.0, 1.0);
+    } else if (activeObjectId === 'chip-phone') {
+      state.shadowPlane.position.y = -0.86;
+      state.shadowPlane.scale.set(0.45, 0.45, 0.45);
+    } else if (activeObjectId === 'chip-box') {
+      state.shadowPlane.position.y = -0.62;
+      state.shadowPlane.scale.set(0.7, 0.7, 0.7);
     } else {
       state.shadowPlane.position.y = -0.18;
       state.shadowPlane.scale.set(0.45, 0.45, 0.45);

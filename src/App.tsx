@@ -41,11 +41,13 @@ import { PostcardRackViewport } from './components/PostcardRackViewport';
 import { PaperBinViewport } from './components/PaperBinViewport';
 import { StickerInspectorDock } from './components/StickerInspectorDock';
 import { PrintModal } from './components/PrintModal';
+import { ChipInventoryBar } from './components/ChipInventoryBar';
 import {
   DEFAULT_FALLBACK_MODELS,
   StickerStudioModal,
 } from './components/StickerStudioModal';
 import { asmrAudio } from './utils/asmrAudio';
+import { buildChipStickerInventory } from './data/chipStickers';
 
 function createEmptyRack(): RackSlot[] {
   return Array.from({ length: 16 }, (_, index) => ({
@@ -107,6 +109,10 @@ export default function App() {
   const [selectedBgStickerId, setSelectedBgStickerId] = useState<string | null>(null);
   const [rackSlots, setRackSlots] = useState<RackSlot[]>(createEmptyRack);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+
+  // Chip's sticker inventory (garage / station / family) — ready-made die-cut stickers
+  const [chipInventory, setChipInventory] = useState<GeneratedSticker[]>([]);
+  const [chipInventoryLoading, setChipInventoryLoading] = useState(true);
 
   // Global pointer drag state across printer -> 3D object / postcard rack / paper bin / background
   const [activeDrag, setActiveDrag] = useState<DragPayload | null>(null);
@@ -230,6 +236,31 @@ export default function App() {
       void checkStudioConnection();
     }
   }, [isStudioOpen, checkStudioConnection]);
+
+  // Build Chip's sticker inventory once on mount (rasterizes the SVGs to PNGs).
+  useEffect(() => {
+    let cancelled = false;
+    setChipInventoryLoading(true);
+    buildChipStickerInventory()
+      .then((stickers) => {
+        if (!cancelled) {
+          setChipInventory(stickers);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setChipInventory([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setChipInventoryLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSelectStudioModel = useCallback(
     (modelId: StickerModelId) => {
@@ -750,6 +781,28 @@ export default function App() {
         activeDragRef.current = nextDrag;
         setActiveDrag(nextDrag);
       }
+      setDragClientPos({ x: clientX, y: clientY });
+    },
+    [],
+  );
+
+  // Pick a Chip inventory sticker: it's infinite, so it goes straight to a carried
+  // drag (peelComplete) like a sticker lifted from the rack.
+  const handleStartDragFromInventory = useCallback(
+    (sticker: GeneratedSticker, clientX: number, clientY: number) => {
+      dragStartPosRef.current = { x: clientX, y: clientY };
+      asmrAudio.playUiClick('soft');
+      const nextDrag: DragPayload = {
+        sticker,
+        source: 'inventory',
+        dragKind: 'sticker',
+        hasStickerOnSheet: true,
+        phase: 'dragging',
+        peelProgress: 1,
+        peelComplete: true,
+      };
+      activeDragRef.current = nextDrag;
+      setActiveDrag(nextDrag);
       setDragClientPos({ x: clientX, y: clientY });
     },
     [],
@@ -1329,6 +1382,9 @@ export default function App() {
       chromebook: 0,
       pixel: 0,
       mouthguard: 0,
+      'chip-laptop': 0,
+      'chip-phone': 0,
+      'chip-box': 0,
     };
     for (const s of placedStickers) {
       counts[s.objectId] += 1;
@@ -1414,6 +1470,17 @@ export default function App() {
           onClickBackgroundPlace={handleClickPlaceCarriedOnBackground}
           onRegisterDropResolver={registerObjectDropResolver}
         />
+      </div>
+
+      {/* Chip's sticker inventory: drag a sticker onto Chip's Laptop / Phone / Box */}
+      <div className="w-full px-3 sm:px-6 pt-2 pb-1 lg:absolute lg:bottom-20 lg:left-1/2 lg:-translate-x-1/2 lg:z-20 lg:w-auto lg:max-w-[640px] lg:px-0">
+        <div className="rounded-xl border border-[#e5e5e5] bg-[#fafafa]/95 backdrop-blur-sm px-3 py-2 shadow-[0_4px_14px_rgba(0,0,0,0.06)]">
+          <ChipInventoryBar
+            stickers={chipInventory}
+            isLoading={chipInventoryLoading}
+            onStartDrag={handleStartDragFromInventory}
+          />
+        </div>
       </div>
 
       {/* Stickers placed directly onto the studio background */}

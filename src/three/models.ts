@@ -1202,6 +1202,395 @@ export function buildMouthguardCaseModel(maxAnisotropy: number): ProceduralModel
   };
 }
 
+/**
+ * Chip's Laptop in real-world scale: 1 Three.js unit = 100 mm.
+ * Width: 320 mm (3.2), Depth: 220 mm (2.2). Open lid ~108°, static (no latch).
+ * Stickerable surfaces: the top deck, the lid back and the screen.
+ */
+export function buildChipLaptopModel(maxAnisotropy: number): ProceduralModelResult {
+  const group = new THREE.Group();
+  group.name = 'chip_laptop_root';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+  const stickerableMeshes: THREE.Mesh[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    materials.push(m);
+    return m;
+  };
+
+  const aluminumMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xe6e8ed, roughness: 0.38, metalness: 0.36 }),
+  );
+  const deckMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.28 }),
+  );
+  const lidMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.34 }),
+  );
+  const bezelMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x121317,
+      roughness: 0.24,
+      metalness: 0.08,
+      clearcoat: 0.65,
+      clearcoatRoughness: 0.14,
+    }),
+  );
+  const screenMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.045,
+      metalness: 0.08,
+      ior: 1.52,
+      reflectivity: 1.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.9,
+    }),
+  );
+  const darkAccentMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x1d1f24, roughness: 0.65, metalness: 0.1 }),
+  );
+
+  // 1. Aluminum base chassis (3.2 x 2.2 x 0.09)
+  const baseShape = createRoundedRectShape(3.2, 2.2, 0.11);
+  const baseGeo = trackGeo(
+    new THREE.ExtrudeGeometry(baseShape, {
+      depth: 0.068,
+      bevelEnabled: true,
+      bevelThickness: 0.024,
+      bevelSize: 0.025,
+      bevelSegments: 4,
+    }),
+  );
+  baseGeo.rotateX(-Math.PI / 2);
+  baseGeo.center();
+  const baseMesh = new THREE.Mesh(baseGeo, aluminumMat);
+  baseMesh.name = 'chip_laptop_base';
+  baseMesh.position.set(0, 0.045, 0);
+  baseMesh.castShadow = true;
+  baseMesh.receiveShadow = true;
+  group.add(baseMesh);
+
+  // 2. Stickerable top deck surface
+  const deckShape = createRoundedRectShape(3.1, 2.1, 0.105);
+  const deckGeo = trackGeo(new THREE.ShapeGeometry(deckShape));
+  deckGeo.rotateX(-Math.PI / 2);
+  normalizeHorizontalXZUVs(deckGeo, 3.1, 2.1, false);
+  const deckMesh = new THREE.Mesh(deckGeo, deckMat);
+  deckMesh.name = 'chip_laptop_deck';
+  deckMesh.position.set(0, 0.096, 0);
+  deckMesh.receiveShadow = true;
+  deckMesh.userData.stickerable = true;
+  group.add(deckMesh);
+  stickerableMeshes.push(deckMesh);
+
+  // 3. Hinge barrel at rear edge
+  const hingeGeo = trackGeo(new THREE.CylinderGeometry(0.04, 0.04, 2.2, 18));
+  hingeGeo.rotateZ(Math.PI / 2);
+  const hinge = new THREE.Mesh(hingeGeo, darkAccentMat);
+  hinge.position.set(0, 0.10, -1.05);
+  group.add(hinge);
+
+  // 4. Open lid pivot at rear edge
+  const lidPivot = new THREE.Group();
+  lidPivot.position.set(0, 0.1, -1.05);
+  lidPivot.rotation.x = -0.4;
+  group.add(lidPivot);
+
+  const lidShape = createRoundedRectShape(3.25, 2.22, 0.11);
+  const lidGeo = trackGeo(
+    new THREE.ExtrudeGeometry(lidShape, {
+      depth: 0.04,
+      bevelEnabled: true,
+      bevelThickness: 0.012,
+      bevelSize: 0.012,
+      bevelSegments: 3,
+    }),
+  );
+  lidGeo.translate(0, 1.11, -0.03);
+  normalizePlanarUVs(lidGeo);
+  const lidMesh = new THREE.Mesh(lidGeo, lidMat);
+  lidMesh.name = 'chip_laptop_lid';
+  lidMesh.castShadow = true;
+  lidMesh.receiveShadow = true;
+  lidMesh.userData.stickerable = true;
+  lidPivot.add(lidMesh);
+  stickerableMeshes.push(lidMesh);
+
+  // Bezel + screen on the front of the lid
+  const bezelShape = createRoundedRectShape(3.16, 2.12, 0.08);
+  const bezelGeo = trackGeo(new THREE.ShapeGeometry(bezelShape));
+  bezelGeo.translate(0, 1.11, 0.026);
+  const bezelMesh = new THREE.Mesh(bezelGeo, bezelMat);
+  lidPivot.add(bezelMesh);
+
+  const screenGeo = trackGeo(new THREE.PlaneGeometry(3.02, 1.88));
+  screenGeo.translate(0, 1.15, 0.029);
+  const screenMesh = new THREE.Mesh(screenGeo, screenMat);
+  screenMesh.name = 'chip_laptop_screen';
+  screenMesh.userData.stickerable = true;
+  lidPivot.add(screenMesh);
+  stickerableMeshes.push(screenMesh);
+
+  return {
+    group,
+    stickerableMeshes,
+    disposables: { geometries, materials, textures },
+  };
+}
+
+/**
+ * Chip's Phone in real-world scale: 1 unit = 100 mm.
+ * Width: 75 mm (0.75), Height: 160 mm (1.6), Depth: 9 mm (0.09).
+ * Stickerable surfaces: the back glass and the front screen.
+ */
+export function buildChipPhoneModel(maxAnisotropy: number): ProceduralModelResult {
+  const group = new THREE.Group();
+  group.name = 'chip_phone_root';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+  const stickerableMeshes: THREE.Mesh[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    materials.push(m);
+    return m;
+  };
+
+  const railMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xdad7d0, roughness: 0.28, metalness: 0.78 }),
+  );
+  const backGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.36,
+      metalness: 0.04,
+      clearcoat: 0.52,
+      clearcoatRoughness: 0.24,
+    }),
+  );
+  const darkGlassMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x0f1013,
+      roughness: 0.12,
+      metalness: 0.15,
+      clearcoat: 0.9,
+    }),
+  );
+  const lensRingMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0x2a2c32, roughness: 0.25, metalness: 0.65 }),
+  );
+  const opticsMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0x162238,
+      roughness: 0.08,
+      metalness: 0.2,
+      clearcoat: 1.0,
+    }),
+  );
+  const screenMat = trackMat(
+    new THREE.MeshPhysicalMaterial({
+      color: 0xffffff,
+      roughness: 0.04,
+      metalness: 0.08,
+      ior: 1.52,
+      reflectivity: 1.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.03,
+      envMapIntensity: 1.9,
+    }),
+  );
+
+  // 1. Aluminum chassis rail (0.75 x 1.6 x 0.085)
+  const bodyShape = createRoundedRectShape(0.75, 1.6, 0.12);
+  const frameGeo = trackGeo(
+    new THREE.ExtrudeGeometry(bodyShape, {
+      depth: 0.068,
+      bevelEnabled: true,
+      bevelThickness: 0.008,
+      bevelSize: 0.008,
+      bevelSegments: 4,
+    }),
+  );
+  frameGeo.center();
+  const frameMesh = new THREE.Mesh(frameGeo, railMat);
+  frameMesh.castShadow = true;
+  frameMesh.receiveShadow = true;
+  group.add(frameMesh);
+
+  // 2. Stickerable back glass plate (-Z)
+  const backShape = createRoundedRectShape(0.72, 1.57, 0.11);
+  const backGeo = trackGeo(
+    new THREE.ExtrudeGeometry(backShape, {
+      depth: 0.008,
+      bevelEnabled: true,
+      bevelThickness: 0.003,
+      bevelSize: 0.003,
+      bevelSegments: 2,
+    }),
+  );
+  backGeo.center();
+  normalizePlanarUVs(backGeo);
+  const backMesh = new THREE.Mesh(backGeo, backGlassMat);
+  backMesh.name = 'chip_phone_back';
+  backMesh.position.set(0, 0, -0.041);
+  backMesh.userData.stickerable = true;
+  group.add(backMesh);
+  stickerableMeshes.push(backMesh);
+
+  // 3. Camera island on the upper back
+  const islandShape = createRoundedRectShape(0.42, 0.16, 0.07);
+  const islandGeo = trackGeo(
+    new THREE.ExtrudeGeometry(islandShape, {
+      depth: 0.022,
+      bevelEnabled: true,
+      bevelThickness: 0.006,
+      bevelSize: 0.006,
+      bevelSegments: 3,
+    }),
+  );
+  islandGeo.center();
+  const islandMesh = new THREE.Mesh(islandGeo, railMat);
+  islandMesh.position.set(0, 0.46, -0.054);
+  group.add(islandMesh);
+
+  const lensRingGeo = trackGeo(new THREE.CylinderGeometry(0.03, 0.03, 0.005, 22));
+  lensRingGeo.rotateX(Math.PI / 2);
+  const lensGlassGeo = trackGeo(new THREE.CylinderGeometry(0.017, 0.017, 0.006, 18));
+  lensGlassGeo.rotateX(Math.PI / 2);
+  [-0.09, 0.0].forEach((lx) => {
+    const ring = new THREE.Mesh(lensRingGeo, lensRingMat);
+    ring.position.set(lx, 0.46, -0.069);
+    group.add(ring);
+    const lensGlass = new THREE.Mesh(lensGlassGeo, opticsMat);
+    lensGlass.position.set(lx, 0.46, -0.0705);
+    group.add(lensGlass);
+  });
+
+  // 4. Stickerable front screen (+Z)
+  const frontShape = createRoundedRectShape(0.72, 1.57, 0.11);
+  const frontGeo = trackGeo(new THREE.ShapeGeometry(frontShape));
+  normalizePlanarUVs(frontGeo);
+  const frontMesh = new THREE.Mesh(frontGeo, screenMat);
+  frontMesh.name = 'chip_phone_screen';
+  frontMesh.position.set(0, 0, 0.044);
+  frontMesh.userData.stickerable = true;
+  group.add(frontMesh);
+  stickerableMeshes.push(frontMesh);
+
+  // 5. Side power button
+  const btnShape = createRoundedRectShape(0.016, 0.1, 0.007);
+  const powerGeo = trackGeo(
+    new THREE.ExtrudeGeometry(btnShape, { depth: 0.012, bevelEnabled: false }),
+  );
+  powerGeo.rotateY(Math.PI / 2);
+  powerGeo.center();
+  const powerBtn = new THREE.Mesh(powerGeo, railMat);
+  powerBtn.position.set(0.374, 0.18, 0);
+  group.add(powerBtn);
+
+  return {
+    group,
+    stickerableMeshes,
+    interactivePhoneScreen: undefined,
+    disposables: { geometries, materials, textures },
+  };
+}
+
+/**
+ * Chip's Box in real-world scale: 1 unit = 100 mm.
+ * 150 x 120 x 120 mm. A sealed cardboard carton; the whole shell is stickerable,
+ * so decals project onto whichever face the user taps (top or any side).
+ */
+export function buildChipBoxModel(maxAnisotropy: number): ProceduralModelResult {
+  const group = new THREE.Group();
+  group.name = 'chip_box_root';
+
+  const geometries: THREE.BufferGeometry[] = [];
+  const materials: THREE.Material[] = [];
+  const textures: THREE.Texture[] = [];
+  const stickerableMeshes: THREE.Mesh[] = [];
+
+  const trackGeo = <T extends THREE.BufferGeometry>(g: T): T => {
+    geometries.push(g);
+    return g;
+  };
+  const trackMat = <T extends THREE.Material>(m: T): T => {
+    materials.push(m);
+    return m;
+  };
+
+  const cardboardMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xd9b27a, roughness: 0.78, metalness: 0.02 }),
+  );
+  const tapeMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xf0e6c8, roughness: 0.6, metalness: 0.02 }),
+  );
+  const lineMat = trackMat(
+    new THREE.MeshStandardMaterial({ color: 0xb58a52, roughness: 0.8, metalness: 0.02 }),
+  );
+
+  // 1. Rounded carton body (1.5 x 1.2 wide/deep, 1.2 tall)
+  const bodyShape = createRoundedRectShape(1.5, 1.2, 0.08);
+  const bodyGeo = trackGeo(
+    new THREE.ExtrudeGeometry(bodyShape, {
+      depth: 1.2,
+      bevelEnabled: true,
+      bevelThickness: 0.02,
+      bevelSize: 0.02,
+      bevelSegments: 3,
+    }),
+  );
+  bodyGeo.rotateX(-Math.PI / 2);
+  bodyGeo.translate(0, 0.6, 0);
+  const bodyMesh = new THREE.Mesh(bodyGeo, cardboardMat);
+  bodyMesh.name = 'chip_box_body';
+  bodyMesh.castShadow = true;
+  bodyMesh.receiveShadow = true;
+  bodyMesh.userData.stickerable = true;
+  group.add(bodyMesh);
+  stickerableMeshes.push(bodyMesh);
+
+  // 2. Packing tape band across the top lid seam
+  const tapeGeo = trackGeo(new THREE.BoxGeometry(1.56, 0.05, 0.32));
+  const tape = new THREE.Mesh(tapeGeo, tapeMat);
+  tape.position.set(0, 1.2, 0);
+  group.add(tape);
+
+  // 3. Lid seam line around the top edge
+  const seamGeo = trackGeo(new THREE.BoxGeometry(1.54, 0.02, 0.04));
+  [-0.58, 0.58].forEach((sx) => {
+    const seam = new THREE.Mesh(seamGeo, lineMat);
+    seam.position.set(sx, 1.19, 0);
+    group.add(seam);
+  });
+  const seamGeoT = trackGeo(new THREE.BoxGeometry(0.04, 0.02, 1.22));
+  [-0.58, 0.58].forEach((sz) => {
+    const seam = new THREE.Mesh(seamGeoT, lineMat);
+    seam.position.set(0, 1.19, sz);
+    group.add(seam);
+  });
+
+  return {
+    group,
+    stickerableMeshes,
+    disposables: { geometries, materials, textures },
+  };
+}
+
 export function buildModelById(
   id: TargetObjectId,
   maxAnisotropy: number,
@@ -1213,6 +1602,12 @@ export function buildModelById(
       return buildPixelModel(maxAnisotropy);
     case 'mouthguard':
       return buildMouthguardCaseModel(maxAnisotropy);
+    case 'chip-laptop':
+      return buildChipLaptopModel(maxAnisotropy);
+    case 'chip-phone':
+      return buildChipPhoneModel(maxAnisotropy);
+    case 'chip-box':
+      return buildChipBoxModel(maxAnisotropy);
   }
 }
 

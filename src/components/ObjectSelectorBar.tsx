@@ -12,14 +12,58 @@ interface ObjectSelectorBarProps {
   stickerCounts: Record<TargetObjectId, number>;
 }
 
+/** All target objects, Chip's three first so the new feature sits up front. */
+export const OBJECT_IDS: TargetObjectId[] = [
+  'chip-laptop',
+  'chip-phone',
+  'chip-box',
+  'chromebook',
+  'pixel',
+  'mouthguard',
+];
+
+const THUMB_CLASS =
+  'w-[46px] h-[46px] sm:w-[62px] sm:h-[62px] object-contain pointer-events-none select-none';
+
+const ChipLaptopThumb: React.FC = () => (
+  <svg viewBox="0 0 64 64" className={THUMB_CLASS} aria-hidden="true">
+    <rect x="10" y="40" width="44" height="14" rx="3" fill="#e6e8ed" stroke="#9aa0a6" strokeWidth="1.5" />
+    <rect x="14" y="38" width="36" height="6" rx="2" fill="#ffffff" stroke="#9aa0a6" strokeWidth="1" />
+    <path d="M10 40 L14 20 L50 20 L54 40 Z" fill="#ffffff" stroke="#9aa0a6" strokeWidth="1.5" />
+    <rect x="18" y="24" width="28" height="12" rx="1.5" fill="#121317" />
+    <path d="M12 40 L16 20" stroke="#9aa0a6" strokeWidth="1.5" />
+  </svg>
+);
+
+const ChipPhoneThumb: React.FC = () => (
+  <svg viewBox="0 0 64 64" className={THUMB_CLASS} aria-hidden="true">
+    <rect x="22" y="6" width="20" height="52" rx="5" fill="#dad7d0" stroke="#9aa0a6" strokeWidth="1.5" />
+    <rect x="25" y="12" width="14" height="38" rx="2" fill="#0f1013" />
+    <circle cx="32" cy="46" r="2.4" fill="#162238" />
+  </svg>
+);
+
+const ChipBoxThumb: React.FC = () => (
+  <svg viewBox="0 0 64 64" className={THUMB_CLASS} aria-hidden="true">
+    <path d="M12 24 L32 14 L52 24 L32 34 Z" fill="#d9b27a" stroke="#b58a52" strokeWidth="1.5" />
+    <path d="M12 24 L12 48 L32 58 L32 34 Z" fill="#c79a64" stroke="#b58a52" strokeWidth="1.5" />
+    <path d="M52 24 L52 48 L32 58 L32 34 Z" fill="#b58a52" stroke="#9a7340" strokeWidth="1.5" />
+    <rect x="26" y="22" width="12" height="4" rx="1" fill="#f0e6c8" />
+  </svg>
+);
+
 const ObjectThumb: React.FC<{ id: TargetObjectId }> = ({ id }) => {
+  if (id === 'chip-laptop') return <ChipLaptopThumb />;
+  if (id === 'chip-phone') return <ChipPhoneThumb />;
+  if (id === 'chip-box') return <ChipBoxThumb />;
+
   if (id === 'chromebook') {
     return (
       <img
         src="/assets/thumb-chromebook.png"
         alt=""
         draggable={false}
-        className="w-[46px] h-[46px] sm:w-[62px] sm:h-[62px] object-contain pointer-events-none select-none"
+        className={THUMB_CLASS}
       />
     );
   }
@@ -30,7 +74,7 @@ const ObjectThumb: React.FC<{ id: TargetObjectId }> = ({ id }) => {
         src="/assets/thumb-pixel.png"
         alt=""
         draggable={false}
-        className="w-[46px] h-[46px] sm:w-[62px] sm:h-[62px] object-contain pointer-events-none select-none"
+        className={THUMB_CLASS}
       />
     );
   }
@@ -40,7 +84,7 @@ const ObjectThumb: React.FC<{ id: TargetObjectId }> = ({ id }) => {
       src="/assets/thumb-mouthguard.png"
       alt=""
       draggable={false}
-      className="w-[62px] h-[62px] object-contain pointer-events-none select-none"
+      className={THUMB_CLASS}
     />
   );
 };
@@ -50,12 +94,10 @@ export const ObjectSelectorBar: React.FC<ObjectSelectorBarProps> = ({
   onSelectObject,
   stickerCounts,
 }) => {
-  const items: TargetObjectId[] = ['chromebook', 'pixel', 'mouthguard'];
-
   return (
     <div className="flex flex-col items-center gap-1.5">
       <div className="flex items-center gap-2.5">
-        {items.map((id) => {
+        {OBJECT_IDS.map((id) => {
           const spec = OBJECT_SPECS[id];
           const isActive = activeObjectId === id;
           const count = stickerCounts[id];

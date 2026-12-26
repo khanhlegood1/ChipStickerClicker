@@ -3,7 +3,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-export type TargetObjectId = 'chromebook' | 'pixel' | 'mouthguard';
+export type TargetObjectId =
+  | 'chromebook'
+  | 'pixel'
+  | 'mouthguard'
+  | 'chip-laptop'
+  | 'chip-phone'
+  | 'chip-box';
 
 export type StickerStudioStyleId =
   | 'customizable'
@@ -216,6 +222,45 @@ export const OBJECT_SPECS: Record<TargetObjectId, ObjectSpec> = {
     cameraPos: [-2.1, 1.95, 2.55],
     cameraTarget: [0, 0, 0],
   },
+  'chip-laptop': {
+    id: 'chip-laptop',
+    label: "Chip's Laptop",
+    dimensionsLabel: '320 × 220 mm',
+    widthMm: 320,
+    heightMm: 220,
+    depthMm: 20,
+    defaultStickerMm: 50,
+    minStickerMm: 20,
+    maxStickerMm: 120,
+    cameraPos: [-6.2, 4.1, 7.4],
+    cameraTarget: [0, 0.6, 0],
+  },
+  'chip-phone': {
+    id: 'chip-phone',
+    label: "Chip's Phone",
+    dimensionsLabel: '75 × 160 mm',
+    widthMm: 75,
+    heightMm: 160,
+    depthMm: 9,
+    defaultStickerMm: 30,
+    minStickerMm: 14,
+    maxStickerMm: 60,
+    cameraPos: [-2.9, 1.2, -3.9],
+    cameraTarget: [0, 0, 0],
+  },
+  'chip-box': {
+    id: 'chip-box',
+    label: "Chip's Box",
+    dimensionsLabel: '150 × 120 × 120 mm',
+    widthMm: 150,
+    heightMm: 120,
+    depthMm: 120,
+    defaultStickerMm: 40,
+    minStickerMm: 18,
+    maxStickerMm: 80,
+    cameraPos: [-3.2, 2.6, 3.6],
+    cameraTarget: [0, 0.3, 0],
+  },
 };
 
 export interface GeneratedSticker {
@@ -285,7 +330,7 @@ export interface BackgroundSticker {
 
 export interface DragPayload {
   sticker: GeneratedSticker;
-  source: 'printer' | 'rack' | 'object' | 'background';
+  source: 'printer' | 'rack' | 'object' | 'background' | 'inventory';
   dragKind: 'sticker' | 'paper';
   hasStickerOnSheet?: boolean;
   rackSlotIndex?: number;
